@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Ascolta le tue stazioni radio web preferite ovunque tu sia">
+
+  <!-- PWA / mobile meta tags -->
+  <meta name="theme-color" content="#00aaff">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Radio">
+  <meta name="msapplication-TileColor" content="#000000">
+
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Icone Apple Touch -->
+  <link rel="apple-touch-icon" href="icon-192.svg">
+
+  <!-- Google Font: Share Tech Mono (caricato localmente come fallback) -->
+  <style>
+    /* Caricamento font solo se online (non blocca il rendering) */
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+  </style>
+
+  <!-- Stylesheet principale -->
+  <link rel="stylesheet" href="style.css">
+
+  <title>Web Radio</title>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════
+       HEADER FISSO
+       ═══════════════════════════════════════════════════ -->
+  <header id="header" role="banner">
+    <div class="header-row">
+      <h1 class="logo" aria-label="Web Radio">📻 WEB RADIO</h1>
+      <button class="settings-btn"
+              id="settings-btn"
+              aria-label="Apri impostazioni"
+              aria-haspopup="dialog">
+        ⚙️
+      </button>
+    </div>
+    <div class="search-row">
+      <label for="search" class="sr-only">Cerca stazione radio</label>
+      <input type="search"
+             id="search"
+             name="search"
+             placeholder="cerca stazione..."
+             autocomplete="off"
+             autocorrect="off"
+             autocapitalize="off"
+             spellcheck="false"
+             aria-label="Cerca stazione">
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════
+       LISTA STAZIONI (scrollabile)
+       ═══════════════════════════════════════════════════ -->
+  <main id="main-content" role="main">
+    <div id="station-list"
+         class="station-list"
+         role="list"
+         aria-label="Stazioni disponibili"
+         aria-live="polite"
+         aria-atomic="false">
+      <!-- Skeleton loaders — sostituiti da app.js -->
+      <div class="skeleton-card" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true"></div>
+      <div class="skeleton-card" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════
+       PLAYER BAR PERSISTENTE (bottom — fixed)
+       ═══════════════════════════════════════════════════ -->
+  <div id="player-bar"
+       class="hidden"
+       role="region"
+       aria-label="Lettore audio">
+    <div class="player-inner">
+      <button id="player-stop-btn"
+              class="player-stop-btn"
+              aria-label="Ferma la riproduzione">
+        ⏹
+      </button>
+      <div class="player-info">
+        <div id="player-name"
+             class="player-name"
+             aria-live="polite">—</div>
+        <div id="player-status"
+             class="player-status"
+             aria-live="polite"></div>
+      </div>
+      <div class="player-vol">
+        <span class="vol-icon" aria-hidden="true">🔊</span>
+        <label for="volume-slider" class="sr-only">Volume</label>
+        <input type="range"
+               id="volume-slider"
+               name="volume"
+               min="0"
+               max="1"
+               step="0.05"
+               value="1"
+               aria-label="Volume">
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       TOAST CONTAINER
+       ═══════════════════════════════════════════════════ -->
+  <div id="toast-container"
+       class="toast-container"
+       aria-live="assertive"
+       aria-atomic="true"
+       role="status"></div>
+
+  <!-- ═══════════════════════════════════════════════════
+       MODALE IMPOSTAZIONI
+       ═══════════════════════════════════════════════════ -->
+  <div id="settings-overlay"
+       class="hidden"
+       role="dialog"
+       aria-modal="true"
+       aria-label="Impostazioni">
+    <div class="settings-sheet">
+      <p class="settings-title">// IMPOSTAZIONI</p>
+
+      <div class="settings-row">
+        <span>Vibrazione al tap</span>
+        <label class="toggle" aria-label="Vibrazione al tap">
+          <input type="checkbox" id="vibrate-toggle" checked>
+          <span class="toggle-track"></span>
+          <span class="toggle-knob"></span>
+        </label>
+      </div>
+
+      <div class="settings-row">
+        <span style="color:var(--text-muted);font-size:0.78rem;font-family:var(--font-mono)">
+          Stazioni: <span id="station-count">—</span>
+        </span>
+        <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.72rem">
+          v1.0.0
+        </span>
+      </div>
+
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+        <label style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.78rem;">
+          Modifica stazioni
+        </label>
+        <span style="color:var(--accent1);font-family:var(--font-mono);font-size:0.72rem;opacity:0.8">
+          Aggiorna stations.json per aggiungere o rimuovere stazioni
+        </span>
+      </div>
+
+      <button id="close-settings-btn" class="close-settings-btn">
+        CHIUDI
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       ELEMENTO AUDIO (hidden)
+       ═══════════════════════════════════════════════════ -->
+  <audio id="audio-element"
+         preload="none"
+         crossorigin="anonymous"
+         aria-hidden="true">
+  </audio>
+
+  <!-- ═══════════════════════════════════════════════════
+       SCRIPT PRINCIPALE
+       ═══════════════════════════════════════════════════ -->
+  <script src="app.js"></script>
+
+
+</body>
+</html>

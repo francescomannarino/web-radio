@@ -1,0 +1,12 @@
+[
+  { "stazione": "Radio Italia",        "url": "https://streamingv2.shoutcast.com/Radio-Italia" },
+  { "stazione": "RTL 102.5",           "url": "https://streamingv2.shoutcast.com/rtl-1025" },
+  { "stazione": "Radio DeeJay",        "url": "https://radiodeejay-lh.akamaihd.net/i/RadioDeejay_Live_1@189857/index_96_a-p.m3u8" },
+  { "stazione": "Radio Capital",       "url": "https://radiocapital-lh.akamaihd.net/i/RadioCapital_Live_1@196312/index_96_a-p.m3u8" },
+  { "stazione": "m2o",                 "url": "https://m2o-lh.akamaihd.net/i/m2o_Live_1@196313/index_96_a-p.m3u8" },
+  { "stazione": "Radio Monte Carlo",   "url": "https://radiomontecarlo.net/stream/rmc.mp3" },
+  { "stazione": "Virgin Radio Italy",  "url": "https://icy.unitedradio.it/Virgin.mp3" },
+  { "stazione": "Rai Radio 1",         "url": "https://icecast.unitedradio.it/Radio1.mp3" },
+  { "stazione": "Rai Radio 2",         "url": "https://icecast.unitedradio.it/Radio2.mp3" },
+  { "stazione": "Rai Radio 3",         "url": "https://icecast.unitedradio.it/Radio3.mp3" }
+]
