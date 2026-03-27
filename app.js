@@ -229,6 +229,13 @@ function handleCardActivation(idx) {
 
   vibrate(50);
 
+  // Pre-inizializza l'AudioContext durante il gesto utente sincrono.
+  // Su iOS Safari il contesto non può essere ripreso da eventi asincroni
+  // (es. 'playing'), quindi è necessario farlo qui.
+  if (initAudioContext() && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+
   if (state.currentIdx === idx) {
     // Stessa stazione → toggle stop/play
     if (state.playStatus === 'idle' || state.playStatus === 'error') {
@@ -401,12 +408,16 @@ function setupPlayerControls() {
     stopPlayback();
   });
 
-  volumeSlider.addEventListener('input', () => {
+  // 'input' per aggiornamento continuo; 'change' come fallback per
+  // Safari/iOS che in alcuni casi scatena solo l'evento di fine trascinamento
+  function applyVolume() {
     const vol = parseFloat(volumeSlider.value);
-    state.volume  = vol;
+    state.volume   = vol;
     audioEl.volume = vol;
     localStorage.setItem(LS_VOLUME, String(vol));
-  });
+  }
+  volumeSlider.addEventListener('input',  applyVolume);
+  volumeSlider.addEventListener('change', applyVolume);
 }
 
 /* ============================================================
@@ -501,12 +512,18 @@ function restoreLastStation() {
 /* ============================================================
    WEB AUDIO / VU METER
    ============================================================ */
-let audioCtx   = null;
-let analyser   = null;
+let audioCtx     = null;
+let analyser     = null;
 let vuSourceNode = null;
-let vuRafId    = null;
-let vuFreqData = null;
-const vuSmooth = [0, 0]; // smoothed values per banda (0-1): [bass, treble]
+let vuRafId      = null;
+let vuFreqData   = null;
+const vuSmooth   = [0, 0]; // smoothed values per banda (0-1): [bass, treble]
+
+// Fallback sintetico: attivato quando iOS Safari restituisce sempre zero
+// dall'analyser (bug noto con stream HTTP e createMediaElementSource)
+let vuZeroFrames    = 0;
+let vuSyntheticMode = false;
+let vuSyntheticT    = 0;
 
 function initAudioContext() {
   if (audioCtx) return true;
@@ -532,10 +549,11 @@ function startVU() {
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
 
   stopVU(); // interrompe eventuale loop precedente
+  vuZeroFrames    = 0;
+  vuSyntheticMode = false;
+  vuSyntheticT    = 0;
 
   function loop() {
-    analyser.getByteFrequencyData(vuFreqData);
-
     const card = state.currentIdx !== null
       ? document.getElementById(`card-${state.currentIdx}`)
       : null;
@@ -547,21 +565,48 @@ function startVU() {
 
       const bars = card.querySelectorAll('.eq-bar');
       if (bars.length === 2) {
-        // Bande di frequenza con fftSize=256 (~172 Hz/bin a 44100 Hz):
-        //  bar 0 — mid:    bin 8-22  (~1380-3800 Hz)  — usa il PICCO
-        //  bar 1 — treble: bin 22-70 (~3800-12000 Hz) — usa il PICCO
-        const bands = [
-          vuPeakBins(8, 22),
-          vuPeakBins(22, 70),
-        ];
-        for (let i = 0; i < 2; i++) {
-          // Curva di potenza: amplifica i valori medi, comprime i picchi
-          const boosted = Math.pow(bands[i], 0.6);
-          // Salita veloce, discesa lenta (effetto VU naturale)
-          const alpha = boosted > vuSmooth[i] ? 0.5 : 0.25;
-          vuSmooth[i] += (boosted - vuSmooth[i]) * alpha;
-          const pct = Math.max(6, (vuSmooth[i] * 100)).toFixed(1);
-          bars[i].style.height = pct + '%';
+        if (vuSyntheticMode) {
+          // Animazione sintetica: simula un VU meter con onde pseudocasuali.
+          // Usata su iOS/Safari quando createMediaElementSource non fornisce
+          // dati reali dallo stream (analyser restituisce sempre zero).
+          vuSyntheticT += 0.08;
+          const v0 = 0.30 + 0.45 * Math.abs(Math.sin(vuSyntheticT * 1.30 + 0.5));
+          const v1 = 0.25 + 0.50 * Math.abs(Math.sin(vuSyntheticT * 1.73 + 1.2));
+          bars[0].style.height = Math.max(6, v0 * 100).toFixed(1) + '%';
+          bars[1].style.height = Math.max(6, v1 * 100).toFixed(1) + '%';
+        } else {
+          analyser.getByteFrequencyData(vuFreqData);
+
+          // Rileva se i dati sono sempre zero (bug iOS Safari con stream):
+          // dopo ~1s di zeri si passa all'animazione sintetica
+          let maxBin = 0;
+          for (let i = 8; i < 70; i++) if (vuFreqData[i] > maxBin) maxBin = vuFreqData[i];
+          if (maxBin === 0) {
+            vuZeroFrames++;
+            if (vuZeroFrames > 60) { // ~1s a 60 fps
+              vuSyntheticMode = true;
+              vuSyntheticT    = Math.random() * Math.PI * 2; // fase casuale
+            }
+          } else {
+            vuZeroFrames = 0;
+          }
+
+          // Bande di frequenza con fftSize=256 (~172 Hz/bin a 44100 Hz):
+          //  bar 0 — mid:    bin 8-22  (~1380-3800 Hz)  — usa il PICCO
+          //  bar 1 — treble: bin 22-70 (~3800-12000 Hz) — usa il PICCO
+          const bands = [
+            vuPeakBins(8, 22),
+            vuPeakBins(22, 70),
+          ];
+          for (let i = 0; i < 2; i++) {
+            // Curva di potenza: amplifica i valori medi, comprime i picchi
+            const boosted = Math.pow(bands[i], 0.6);
+            // Salita veloce, discesa lenta (effetto VU naturale)
+            const alpha = boosted > vuSmooth[i] ? 0.5 : 0.25;
+            vuSmooth[i] += (boosted - vuSmooth[i]) * alpha;
+            const pct = Math.max(6, (vuSmooth[i] * 100)).toFixed(1);
+            bars[i].style.height = pct + '%';
+          }
         }
       }
     }
@@ -577,7 +622,9 @@ function stopVU() {
     cancelAnimationFrame(vuRafId);
     vuRafId = null;
   }
-  vuSmooth[0] = vuSmooth[1] = 0;
+  vuSmooth[0]     = vuSmooth[1] = 0;
+  vuZeroFrames    = 0;
+  vuSyntheticMode = false;
 
   // Rimuove classe eq-live e resetta altezze inline
   document.querySelectorAll('.equalizer.eq-live').forEach((el) => {

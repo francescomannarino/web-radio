@@ -440,9 +440,10 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 80px;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--border-bright);
+  /* height = dimensione del thumb: su iOS Safari l'area touch è limitata
+     all'altezza dell'elemento, non all'overflow visivo del thumb */
+  height: 20px;
+  background: transparent;
   outline: none;
   cursor: pointer;
 }
@@ -466,8 +467,9 @@ body {
   cursor: pointer;
   border: none;
 }
-#volume-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; }
-#volume-slider::-moz-range-track              { height: 4px; border-radius: 4px; }
+/* background della track definito qui (non sull'elemento) per Safari/iOS */
+#volume-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--border-bright); }
+#volume-slider::-moz-range-track              { height: 4px; border-radius: 4px; background: var(--border-bright); }
 
 /* ── Toast notifications ──────────────────────────────────── */
 #toast-container {
